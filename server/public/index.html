@@ -22,7 +22,30 @@ function render(r){room=r;$('code').textContent=r.code;$('count').textContent=r.
  if(r.spin&&r.spin.id!==lastSpinId){lastSpinId=r.spin.id;animateSpin(r.spin)}else if(!active){if(!r.spin)draw(r.items);if(r.accepted)$('result').textContent='🎉 IT’S A YES! '+r.accepted+'!';else if(v){const item=r.items.find(x=>x.id===v.itemId);$('result').textContent='🗳️ Vote: '+(item?.label||'Activity')}else $('result').textContent=r.notice|| (r.items.length<2?'Add at least 2 ideas to spin!':'Ready when you are!')}
 
 }
-function animateSpin(s){clearTimeout(spinTimer);draw(s.items);const portions=shares(s.items);const midpoint=portions.slice(0,s.winnerIndex).reduce((a,b)=>a+b,0)+portions[s.winnerIndex]/2;const target=(360-midpoint*360)%360;const now=Date.now();const elapsed=Math.max(0,now-s.startedAt);const remaining=Math.max(0,s.endsAt-now);const current=((rotation%360)+360)%360;let delta=((target-current+360)%360)+s.turns*360;if(elapsed>0){const total=6000;const progress=Math.min(1,elapsed/total);const ease=1-Math.pow(1-progress,4);delta=delta*(1-ease)}const el=$('wheel');el.style.transition='none';el.style.transform=`rotate(${rotation}deg)`;void el.offsetWidth;rotation+=delta;el.style.transition=`transform ${remaining}ms cubic-bezier(.11,.7,.12,1)`;requestAnimationFrame(()=>el.style.transform=`rotate(${rotation}deg)`);$('result').textContent='🥁 Drumroll please…';spinTimer=setTimeout(()=>{const winner=s.items.find(i=>i.id===s.winnerId);if(room)render(room)},remaining+70)}
+function animateSpin(s){
+ clearTimeout(spinTimer);
+ draw(s.items);
+ const portions=shares(s.items);
+ const midpoint=portions.slice(0,s.winnerIndex).reduce((a,b)=>a+b,0)+portions[s.winnerIndex]/2;
+ const target=(360-midpoint*360)%360;
+ const now=Date.now();
+ const duration=s.endsAt-s.startedAt;
+ const remaining=Math.max(0,s.endsAt-now);
+ const progress=Math.max(0,Math.min(1,(now-s.startedAt)/duration));
+ const finalAngle=s.turns*360+target;
+ const startAngle=finalAngle*(1-Math.pow(1-progress,4));
+ const el=$('wheel');
+ el.style.transition='none';
+ el.style.transform=`rotate(${startAngle}deg)`;
+ void el.offsetWidth;
+ rotation=finalAngle;
+ if(remaining>0){
+  el.style.transition=`transform ${remaining}ms cubic-bezier(.11,.7,.12,1)`;
+  el.style.transform=`rotate(${finalAngle}deg)`;
+  $('result').textContent='🥁 Drumroll please…';
+ }else{el.style.transform=`rotate(${finalAngle}deg)`;}
+ spinTimer=setTimeout(()=>{if(room?.spin?.id===s.id){el.style.transition='none';el.style.transform=`rotate(${finalAngle}deg)`;render(room)}},remaining+70);
+}
 socket.on('room',render);socket.on('connect',()=>{$('status').textContent='● Connected';$('status').classList.remove('offline');const code=room?.code||localStorage.getItem('wd-room');if(code&&room)join(code)});socket.on('disconnect',()=>{$('status').textContent='● Reconnecting…';$('status').classList.add('offline')});
 if($('roomcode').value)notice('Enter your name and tap Join to join your friends!');
 </script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script></body></html>
